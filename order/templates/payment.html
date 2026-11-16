@@ -1,0 +1,199 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment</title>
+
+<!-- when the sale is finished, go back to the menu after 6 seconds -->
+{% if done %}<meta http-equiv="refresh" content="6;url={% url 'menu_selection' %}">{% endif %}
+
+<style>
+* { box-sizing: border-box; }
+html { background: #000; }
+html, body { height: 100%; margin: 0; }
+body {
+  position: relative; z-index: 0;
+  color: #eee; font-family: Arial, sans-serif;
+  padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+}
+
+/* sliding background (sits behind everything) */
+.bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; }
+.track { display: flex; height: 100%; width: 700vw; transition: transform .8s ease; }
+.slide { flex: 0 0 100vw; width: 100vw; height: 100%; object-fit: cover; display: block; }
+
+h1 { font-weight: normal; font-size: 24px; margin: 0; color: #fff; text-shadow: 0 2px 6px #000; }
+h2 { font-weight: normal; font-size: 18px; margin: 0 0 8px; color: #fff; }
+
+.box { background: rgba(0,0,0,0.7); border: 1px solid #555; border-radius: 8px; padding: 10px 14px; min-height: 0; }
+
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 12px; }
+.items { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; }
+.money-box { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; }
+.qr { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; }
+
+.table { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; color: #ccc; padding: 6px; border-bottom: 1px solid #555; }
+td { padding: 6px; border-bottom: 1px solid #333; vertical-align: middle; }
+td img { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 4px; display: block; }
+.totals { padding-top: 8px; font-size: 15px; }
+
+.ok { background: #1b5e20; padding: 10px; border-radius: 6px; font-size: 16px; margin-top: 8px; }
+.bad { background: #7f1d1d; padding: 10px; border-radius: 6px; font-size: 16px; margin-top: 8px; }
+.msg { padding: 6px 12px; border-radius: 4px; margin-bottom: 6px; font-size: 14px; color: #fff; }
+.success { background: #1b5e20; }
+.error { background: #7f1d1d; }
+.info { background: #263238; }
+
+.money-box form { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.money-row {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+  align-items: center; justify-items: center; margin: 0;
+}
+.money { background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
+.money:disabled { opacity: .3; cursor: not-allowed; }
+.money img { display: block; }
+.coin-pic { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; }
+.note-pic { width: 100%; max-width: 200px; height: 90px; object-fit: contain; }
+.coin-text, .note-text { display: flex; align-items: center; justify-content: center; font-weight: bold; color: #222; font-size: 14px; }
+.coin-text { width: 100px; height: 100px; border-radius: 50%; background: #d3d7dc; border: 3px solid #8a9096; }
+.note-text { width: 100%; max-width: 200px; height: 90px; border-radius: 6px; background: #81c784; }
+.notes .money { width: 100%; }
+
+.qrimg { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.qrimg img { max-height: 100%; max-width: 100%; object-fit: contain; background: #fff; padding: 4px; border-radius: 6px; }
+
+.cancel { padding: 10px 18px; background: rgba(0,0,0,0.5); color: #ef9a9a; border: 1px solid #b71c1c; border-radius: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- sliding background: 6 images + a copy of the first for a seamless loop -->
+<div class="bg">
+  <div class="track" id="bgTrack">
+    <img class="slide" src="{% static 'background.jpg' %}" alt="">
+    <img class="slide" src="{% static 'KINDERBACKGROUND.jpg' %}" alt="">
+    <img class="slide" src="{% static 'LAYS.jpg' %}" alt="">
+    <img class="slide" src="{% static 'MONSTERBACKGROUND.jpg' %}" alt="">
+    <img class="slide" src="{% static 'PEPSIBACKGROUND.jpg' %}" alt="">
+    <img class="slide" src="{% static 'REDBULLBACKGROUND.jpg' %}" alt="">
+    <img class="slide" src="{% static 'background.jpg' %}" alt="">
+  </div>
+</div>
+
+<h1>Payment</h1>
+
+<div class="layout">
+
+  <!-- LEFT: ordered items -->
+  <div class="box items">
+    {% for message in messages %}
+    <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+
+    <h2>Ordered items</h2>
+    <div class="table">
+      <table>
+        <tr><th></th><th>Product</th><th>Quantity</th><th>Subtotal</th></tr>
+        {% for item in items %}
+        <tr>
+          <td>{% if item.image %}<img src="{{ item.image }}" alt="{{ item.name }}">{% endif %}</td>
+          <td>{{ item.name }}</td>
+          <td>{{ item.qty }}</td>
+          <td>Rs {{ item.subtotal|floatformat:2 }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <p class="totals"><strong>Total to pay: Rs {{ total }}</strong> &nbsp; Inserted: Rs {{ paid }}
+    {% if not done %}&nbsp; Remaining: Rs {{ remaining }}{% endif %}</p>
+
+    {% if done %}
+      {% if receipt.ok %}
+      <div class="ok">
+        Thank you! Enjoy your snacks and drinks.
+        {% if receipt.change %}
+        <br>Your change: Rs {{ receipt.change }} -
+        {% for part in receipt.parts %}{{ part.count }} x Rs {{ part.value }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="bad">
+        Sorry, we could not complete your order
+        ({% if receipt.reason == "change" %}no exact change available{% else %}an item just ran out{% endif %}).
+        <br>Rs {{ receipt.change }} is returned:
+        {% for part in receipt.parts %}{{ part.count }} x Rs {{ part.value }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      </div>
+      {% endif %}
+      <p>Returning to the menu...</p>
+    {% endif %}
+
+    {% if not done %}
+    <form method="post" style="margin-top:auto;">
+      {% csrf_token %}
+      <button class="cancel" type="submit" name="action" value="cancel">Cancel order</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <!-- TOP RIGHT: insert money -->
+  <div class="box money-box">
+    <h2>Insert money</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="insert">
+
+      <div class="money-row">
+        {% for coin in coins %}
+        <button class="money" type="submit" name="value" value="{{ coin.value }}" {% if done %}disabled{% endif %}>
+          {% if coin.image %}<img class="coin-pic" src="{{ coin.image.url }}" alt="Rs {{ coin.value }}">
+          {% else %}<span class="coin-text">Rs {{ coin.value }}</span>{% endif %}
+        </button>
+        {% endfor %}
+      </div>
+
+      <div class="money-row notes">
+        {% for note in notes %}
+        <button class="money" type="submit" name="value" value="{{ note.value }}" {% if done %}disabled{% endif %}>
+          {% if note.image %}<img class="note-pic" src="{{ note.image.url }}" alt="Rs {{ note.value }}">
+          {% else %}<span class="note-text">Rs {{ note.value }}</span>{% endif %}
+        </button>
+        {% endfor %}
+      </div>
+    </form>
+  </div>
+
+  <!-- BOTTOM RIGHT: scan to pay -->
+  <div class="box qr">
+    <h2>Scan to pay</h2>
+    <div class="qrimg"><img src="{% static 'qr.png' %}" alt="QR code"></div>
+  </div>
+
+</div>
+
+<script>
+/* background slides left every 3 seconds, then loops seamlessly */
+(function () {
+  var track = document.getElementById('bgTrack');
+  var last = track.children.length - 1, i = 0;
+  setInterval(function () {
+    i++;
+    track.style.transition = 'transform .8s ease';
+    track.style.transform = 'translateX(-' + (i * 100) + 'vw)';
+    if (i === last) {
+      setTimeout(function () {
+        track.style.transition = 'none';
+        track.style.transform = 'translateX(0)';
+        i = 0;
+      }, 850);
+    }
+  }, 3000);
+})();
+</script>
+
+</body>
+</html>

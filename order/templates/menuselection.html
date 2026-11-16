@@ -1,0 +1,228 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polytechnic Vending Machine</title>
+<style>
+* { box-sizing: border-box; }
+
+html { background: #000; }
+html, body { height: 100%; margin: 0; }
+body {
+  position: relative; z-index: 0;
+  color: #eee; font-family: Arial, sans-serif;
+  padding: 12px 16px; display: flex; flex-direction: column; gap: 10px;
+  overflow: hidden;
+}
+
+/* sliding background (sits behind everything) */
+.bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; }
+.track { display: flex; height: 100%; width: 700vw; transition: transform .8s ease; }
+.slide { flex: 0 0 100vw; width: 100vw; height: 100%; object-fit: cover; display: block; }
+
+h1 { font-weight: normal; font-size: 22px; margin: 0; text-align: center; color: #fff; text-shadow: 0 2px 6px #000; }
+.history-link { position: absolute; top: 12px; right: 16px; color: #fff; }
+
+.section {
+  flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
+  background: rgba(0,0,0,0.65); border: 1px solid #555; color: #eee; border-radius: 8px; padding: 8px 12px;
+}
+.section h2 { font-weight: normal; font-size: 16px; margin: 0 0 6px; color: #fff; }
+
+.scroller { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 8px; }
+.arrow {
+  flex: 0 0 36px; align-self: center; height: 64px; border: 1px solid #555; border-radius: 8px;
+  background: #1c1c1c; color: #fff; font-size: 24px; cursor: pointer;
+}
+.arrow:hover { background: #333; }
+
+.grid {
+  flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 10px;
+  overflow-x: auto; overflow-y: hidden; scroll-behavior: smooth;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+.grid::-webkit-scrollbar { display: none; }
+
+.card {
+  flex: 0 0 190px; height: 100%; min-height: 0; overflow: hidden;
+  background: rgba(0,0,0,0.8); border: 1px solid #666; border-radius: 8px;
+  padding: 8px; text-align: center; font-size: 13px; line-height: 1.35;
+  display: flex; flex-direction: column;
+}
+.card .id { font-weight: bold; font-size: 16px; color: #64b5f6; }
+.card .pic {
+  flex: 1 1 0; min-height: 40px; margin: 6px 0; background: #fff; border-radius: 6px;
+  overflow: hidden; display: flex; align-items: center; justify-content: center; color: #888;
+}
+.card .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.card .info { flex: 0 0 auto; }
+
+.panel { display: flex; gap: 12px; }
+.panel > div {
+  flex: 1 1 0; min-width: 0; height: 96px;
+  background: rgba(0,0,0,0.7); border: 1px solid #555; border-radius: 8px; padding: 8px 12px;
+}
+
+.order { display: flex; align-items: center; }
+form { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
+.field { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+label { font-size: 12px; color: #ccc; margin-bottom: 2px; }
+input {
+  width: 100%; padding: 6px 8px; background: #121212; color: #eee;
+  border: 1px solid #555; border-radius: 4px;
+}
+button.act {
+  padding: 0 14px; border: none; border-radius: 4px; color: #fff;
+  cursor: pointer; white-space: nowrap; height: 32px;
+}
+.add { background: #2e7d32; }
+.pay { background: #1565c0; }
+.exit { background: #b71c1c; }
+
+.cartbox { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.carthead { display: flex; align-items: center; gap: 10px; }
+.carthead .total { margin-left: auto; font-weight: bold; }
+.items { display: flex; flex-direction: row; gap: 8px; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+.chip {
+  flex: 0 0 auto; background: #1c1c1c; border: 1px solid #555;
+  border-radius: 6px; padding: 6px 10px; white-space: nowrap;
+}
+.chip.new { background: #1b5e20; border-color: #2e7d32; }
+
+.msg { padding: 2px 10px; border-radius: 4px; font-size: 13px; color: #fff; }
+.success { background: #1b5e20; }
+.error { background: #b71c1c; }
+.info { background: #263238; }
+</style>
+</head>
+<body>
+
+<!-- sliding background: 6 images + a copy of the first for a seamless loop -->
+<div class="bg">
+  <div class="track" id="bgTrack">
+    <img class="slide" src="{% static 'background.jpg' %}" alt="">
+    <img class="slide" src="{% static 'KINDERBACKGROUND.jpg' %}" alt="">
+    <img class="slide" src="{% static 'LAYS.jpg' %}" alt="">
+    <img class="slide" src="{% static 'MONSTERBACKGROUND.jpg' %}" alt="">
+    <img class="slide" src="{% static 'PEPSIBACKGROUND.jpg' %}" alt="">
+    <img class="slide" src="{% static 'REDBULLBACKGROUND.jpg' %}" alt="">
+    <img class="slide" src="{% static 'background.jpg' %}" alt="">
+  </div>
+</div>
+
+<h1>Polytechnic Vending Machine</h1>
+<a class="history-link" href="{% url 'payment_history' %}">Payment history</a>
+
+<!-- snacks -->
+<div class="section">
+  <h2>Snacks</h2>
+  <div class="scroller">
+    <button type="button" class="arrow" onclick="scrollRow('snackRow', -1)">&#10094;</button>
+    <div class="grid" id="snackRow">
+      {% for item in snacks %}
+      <div class="card">
+        <div class="id">{{ item.product_id }}</div>
+        <div class="pic">{% if item.image %}<img src="{{ item.image.url }}" alt="{{ item.name }}">{% else %}No image{% endif %}</div>
+        <div class="info">
+          <div>{{ item.name }}</div>
+          <div>Price: Rs {{ item.price|floatformat:2 }}</div>
+          <div>Quantity: {{ item.quantity }}</div>
+        </div>
+      </div>
+      {% empty %}
+      <p>No snacks yet. Add some in the admin panel.</p>
+      {% endfor %}
+    </div>
+    <button type="button" class="arrow" onclick="scrollRow('snackRow', 1)">&#10095;</button>
+  </div>
+</div>
+
+<!-- drinks -->
+<div class="section">
+  <h2>Drinks</h2>
+  <div class="scroller">
+    <button type="button" class="arrow" onclick="scrollRow('drinkRow', -1)">&#10094;</button>
+    <div class="grid" id="drinkRow">
+      {% for item in drinks %}
+      <div class="card">
+        <div class="id">{{ item.product_id }}</div>
+        <div class="pic">{% if item.image %}<img src="{{ item.image.url }}" alt="{{ item.name }}">{% else %}No image{% endif %}</div>
+        <div class="info">
+          <div>{{ item.name }}</div>
+          <div>Price: Rs {{ item.price|floatformat:2 }}</div>
+          <div>Quantity: {{ item.quantity }}</div>
+        </div>
+      </div>
+      {% empty %}
+      <p>No drinks yet. Add some in the admin panel.</p>
+      {% endfor %}
+    </div>
+    <button type="button" class="arrow" onclick="scrollRow('drinkRow', 1)">&#10095;</button>
+  </div>
+</div>
+
+<!-- order panel -->
+<div class="panel">
+  <div class="order">
+    <form method="post">
+      {% csrf_token %}
+      <div class="field">
+        <label for="product_id">Product ID</label>
+        <input type="text" id="product_id" name="product_id" placeholder="1" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="quantity">Quantity</label>
+        <input type="number" id="quantity" name="quantity" min="1" autocomplete="off">
+      </div>
+      <button class="act add" type="submit" name="action" value="add">Add to cart</button>
+      <button class="act pay" type="submit" name="action" value="pay">Proceed to payment</button>
+      <button class="act exit" type="submit" name="action" value="exit">Exit</button>
+    </form>
+  </div>
+
+  <div class="cartbox">
+    <div class="carthead">
+      <strong>Your cart</strong>
+      {% for message in messages %}
+      <span class="msg {{ message.tags }}">{{ message }}</span>
+      {% endfor %}
+      {% if cart_rows %}<span class="total">Total: Rs {{ cart_total|floatformat:2 }}</span>{% endif %}
+    </div>
+    <div class="items">
+      {% for row in cart_rows %}
+      <div class="chip{% if forloop.last and messages %} new{% endif %}">{{ row.qty }} x {{ row.product.name }} - Rs {{ row.subtotal|floatformat:2 }}</div>
+      {% empty %}
+      <div>Nothing added yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script>
+function scrollRow(id, dir) {
+  document.getElementById(id).scrollBy({ left: dir * 600, behavior: 'smooth' });
+}
+
+/* background slides left every 3 seconds, then loops seamlessly */
+(function () {
+  var track = document.getElementById('bgTrack');
+  var last = track.children.length - 1, i = 0;
+  setInterval(function () {
+    i++;
+    track.style.transition = 'transform .8s ease';
+    track.style.transform = 'translateX(-' + (i * 100) + 'vw)';
+    if (i === last) {
+      setTimeout(function () {
+        track.style.transition = 'none';
+        track.style.transform = 'translateX(0)';
+        i = 0;
+      }, 850);
+    }
+  }, 3000);
+})();
+</script>
+
+</body>
+</html>
