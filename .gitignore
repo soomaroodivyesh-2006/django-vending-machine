@@ -1,8 +1,33 @@
+# Python
 __pycache__/
-*.pyc
-db.sqlite3
-.env
+*.py[cod]
+
+# Virtual environments
 venv/
 .venv/
+pmlvendingmachine/
+
+# Environment variables
+.env
+.env.*
+
+# Database files
+*.sqlite3
+*.db
+
+# Django generated files
 staticfiles/
+
+# IDE
 .vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Legacy Tkinter project files
+/backup/
+/vending.db
+/tkinterproject.py
+/products.json
